@@ -2,9 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import { fileURLToPath } from 'url';
 import path from 'path';
-import downloadRouter from './routes/download.js'; 
-import signedUrlRouter from './routes/signedUrl.js'; 
-import loginRouter from './routes/loginRouter.js'; 
+import downloadRouter from './routes/download.js';
+import signedUrlRouter from './routes/signedUrl.js';
+import loginRouter from './routes/loginRouter.js';
+import dataExportRouter from './routes/dataExport.js';
+import dataPaginationRouter from './routes/dataPagination.js';
+import { authenticateToken, checkTokenExpiration } from './middleware/auth.js';
 
 const app = express();
 const port = 5000;
@@ -25,10 +28,14 @@ app.get('/', (req, res) => {
   });
 });
 
-// Use the download router for /download routes
-app.use('/download', downloadRouter);
-app.use('/signedUrl', signedUrlRouter);
-app.use('/login',loginRouter);
+// Public routes (no authentication required)
+app.use('/login', loginRouter);
+
+// Protected routes (authentication required)
+app.use('/download', authenticateToken, checkTokenExpiration, downloadRouter);
+app.use('/signedUrl', authenticateToken, checkTokenExpiration, signedUrlRouter);
+app.use('/api', authenticateToken, checkTokenExpiration, dataExportRouter);
+app.use('/api', authenticateToken, checkTokenExpiration, dataPaginationRouter);
 // Start the server
 app.listen(port, () => {
   console.log(`Server is running on port ${port}`);

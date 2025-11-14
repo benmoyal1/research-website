@@ -1,29 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { csvVariableDownload, loadCsvFile } from "../../utils/streanCsv";
-import { sliceTelegramCsv } from "../../utils/dataManipulation/dataManipulation";
+import { downloadFilteredData, fetchMetadata } from "../../utils/streanCsv";
 
 import "./css/FilterModalTelegram.css";
 import TelegramFilterInputs from "../inputs/TelegramFilterInputs";
-const CHANNEL_NAMES = [
-  "newsil_tme",
-  "Yediotnews",
-  "tzenzora",
-  "gazaalannet",
-  "israel_news_telegram",
-  "hotnews1",
-  "newsdeskisrael",
-  "newss",
-  "haravot_barzel_no_size",
-  "News_24_0_7",
-  "News_cabinet_news",
-  "zmanemmet",
-  "qassambrigades",
-  "admma_news",
-  "Realtimesecurity1",
-];
-const FilterModalTelegram = ({ onToggle }) => {
-  const csvFileUrl = `${process.env.PUBLIC_URL}/telegram_v1.csv`;
-  // const csvFileUrl = `${process.env.PUBLIC_URL}/twitter_v1.csv`;
+const FilterModalTelegram = ({ onToggle, onApplyFilters }) => {
   const today = new Date();
   const currentYear = today.getFullYear();
 
@@ -33,35 +13,86 @@ const FilterModalTelegram = ({ onToggle }) => {
   // Set the end date to today
   const endDate = today.toISOString().split("T")[0]; // Format as yyyy-mm-dd
 
-  const [csvData, setCsvData] = useState([]);
+  const [availableChannels, setAvailableChannels] = useState([]);
   const [filters, setFilters] = useState({
-    startDate: startDate,
-    endDate: endDate,
+    dateStart: startDate,
+    dateEnd: endDate,
     channels: [],
-    keywords: [], // Ensure this is an array
+    searchTerm: '', // Changed from keywords to searchTerm
+    minViews: null,
+    maxViews: null,
+    minComments: null,
+    maxComments: null,
   });
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   useEffect(() => {
-    const initCsvData = async () => {
+    const loadChannels = async () => {
       try {
-        const data = await loadCsvFile(csvFileUrl);
-        setCsvData(data);
+        const data = await fetchMetadata('telegram', 'channels');
+        setAvailableChannels(data.channels || []);
       } catch (error) {
-        console.error("Error loading CSV data:", error);
+        console.error("Error loading channels:", error);
+        // Fallback to hardcoded channels if API fails
+        setAvailableChannels([
+          "newsil_tme",
+          "Yediotnews",
+          "tzenzora",
+          "gazaalannet",
+          "israel_news_telegram",
+          "hotnews1",
+          "newsdeskisrael",
+          "newss",
+          "haravot_barzel_no_size",
+          "News_24_0_7",
+          "News_cabinet_news",
+          "zmanemmet",
+          "qassambrigades",
+          "admma_news",
+          "Realtimesecurity1",
+        ]);
       } finally {
         setLoading(false);
       }
     };
 
-    initCsvData();
-  }, [csvFileUrl]);
+    loadChannels();
+  }, []);
 
-  const onApply = () => {
-    const filteredCsv = sliceTelegramCsv(csvData, filters);
-    csvVariableDownload(filteredCsv);
+  const prepareBackendFilters = () => {
+    return {
+      dateStart: filters.dateStart,
+      dateEnd: filters.dateEnd,
+      channels: filters.channels.length > 0 ? filters.channels : undefined,
+      searchTerm: filters.searchTerm || undefined,
+      minViews: filters.minViews,
+      maxViews: filters.maxViews,
+      minComments: filters.minComments,
+      maxComments: filters.maxComments,
+    };
+  };
+
+  const handleApplyFilters = () => {
+    const backendFilters = prepareBackendFilters();
+    onApplyFilters(backendFilters);
     onToggle();
+  };
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      const backendFilters = prepareBackendFilters();
+      await downloadFilteredData('telegram', backendFilters);
+      alert('Filtered data downloaded successfully!');
+      onToggle();
+    } catch (error) {
+      console.error("Error downloading filtered data:", error);
+      alert('Error downloading filtered data: ' + error.message);
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const handleChange = (e) => {
@@ -73,16 +104,18 @@ const FilterModalTelegram = ({ onToggle }) => {
   };
 
   const handleAddKeyword = (keyword) => {
+    // Not used anymore - search is now a single term
     setFilters((prevFilters) => ({
       ...prevFilters,
-      keywords: [...prevFilters.keywords, keyword], // Keep as an array
+      searchTerm: keyword,
     }));
   };
 
   const handleRemoveKeyword = (key) => {
+    // Not used anymore
     setFilters((prevFilters) => ({
       ...prevFilters,
-      keywords: prevFilters.keywords.filter((keyword) => keyword !== key),
+      searchTerm: '',
     }));
   };
 
@@ -100,7 +133,7 @@ const FilterModalTelegram = ({ onToggle }) => {
     setFilters((prevFilters) => ({
       ...prevFilters,
       channels:
-        filters.channels.length === CHANNEL_NAMES.length ? [] : CHANNEL_NAMES,
+        filters.channels.length === availableChannels.length ? [] : availableChannels,
     }));
   };
 
@@ -119,10 +152,15 @@ const FilterModalTelegram = ({ onToggle }) => {
           handleRemoveKeyword={handleRemoveKeyword} // Pass remove method
         />
 
-        <button onClick={onApply} disabled={loading}>
-          {loading ? "Loading..." : "Apply Filters"}
-        </button>
-        <button onClick={onToggle}>Close</button>
+        <div className="modal-actions">
+          <button onClick={handleApplyFilters} disabled={loading} className="apply-btn">
+            Apply Filters
+          </button>
+          <button onClick={handleDownload} disabled={loading || downloading} className="download-btn">
+            {downloading ? "Downloading..." : loading ? "Loading..." : "Download Filtered Data"}
+          </button>
+          <button onClick={onToggle} disabled={downloading} className="close-btn">Close</button>
+        </div>
       </div>
     </div>
   );

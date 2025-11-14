@@ -1,18 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { csvVariableDownload, loadCsvFile } from "../../utils/streanCsv";
-import { sliceTwitterCsv } from "../../utils/dataManipulation/dataManipulation";
+import { downloadFilteredData, fetchMetadata } from "../../utils/streanCsv";
 import "./css/FilterModalTwitter.css";
 import TwitterFilterInputs from "../inputs/TwitterFilterInputs";
-const FilterModalTwitter = ({ onToggle }) => {
-  const csvFileUrl = `${process.env.PUBLIC_URL}/twitter_v1.csv`;
-  // Get today's date and calculate October 7th of the current year
-  const today = new Date();
-  // Set the start date to October 7th of the current year
-  const startDate = new Date(2023, 9, 7).toISOString().split("T")[0]; // October 7th, 2023
-  // Set the end date to today
-  const endDate = today.toISOString().split("T")[0]; // Format as yyyy-mm-dd
 
-  const [csvData, setCsvData] = useState([]);
+const FilterModalTwitter = ({ onToggle, onApplyFilters }) => {
+  const today = new Date();
+  const startDate = new Date(2023, 9, 7).toISOString().split("T")[0]; // October 7th, 2023
+  const endDate = today.toISOString().split("T")[0];
+
+  const [availableUsers, setAvailableUsers] = useState([]);
   const [filters, setFilters] = useState({
     description: "",
     dateStart: startDate,
@@ -20,49 +16,76 @@ const FilterModalTwitter = ({ onToggle }) => {
     user_posted: [],
     tagged_users: [],
     hashtags: [],
-    repliesMin: 0,
-    repliesMax: Number.MAX_SAFE_INTEGER,
-    repostsMin: 0,
-    repostsMax: Number.MAX_SAFE_INTEGER,
-    likesMin: 0,
-    likesMax: Number.MAX_SAFE_INTEGER,
-    viewsMin: 0,
-    viewsMax: Number.MAX_SAFE_INTEGER,
+    repliesMin: null,
+    repliesMax: null,
+    repostsMin: null,
+    repostsMax: null,
+    likesMin: null,
+    likesMax: null,
+    viewsMin: null,
+    viewsMax: null,
   });
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    const initCsvData = async () => {
+    const loadUsers = async () => {
       try {
-        const data = await loadCsvFile(csvFileUrl); // Load CSV file asynchronously
-        await setCsvData(data); // Set the data without awaiting
+        const data = await fetchMetadata('twitter', 'users');
+        setAvailableUsers(data.users || []);
       } catch (error) {
-        console.error("Error loading CSV data:", error); // Log error if loading fails
+        console.error("Error loading users:", error);
+        // Fallback to empty array if API fails
+        setAvailableUsers([]);
       } finally {
-        setLoading(false); // Set loading state to false after data is loaded
+        setLoading(false);
       }
     };
 
-    initCsvData(); // Call the async function
-  }, [csvFileUrl]); // This effect depends on the csvFileUrl
+    loadUsers();
+  }, []);
 
-  const onApply = () => {
-    let filteredCsv = sliceTwitterCsv(csvData, filters);
+  const prepareBackendFilters = () => {
+    return {
+      dateStart: filters.dateStart,
+      dateEnd: filters.dateEnd,
+      users: filters.user_posted.length > 0 ? filters.user_posted : undefined,
+      searchTerm: filters.description || undefined,
+      hashtags: filters.hashtags.length > 0 ? filters.hashtags : undefined,
+      minReplies: filters.repliesMin,
+      maxReplies: filters.repliesMax,
+      minReposts: filters.repostsMin,
+      maxReposts: filters.repostsMax,
+      minLikes: filters.likesMin,
+      maxLikes: filters.likesMax,
+      minViews: filters.viewsMin,
+      maxViews: filters.viewsMax,
+    };
+  };
 
-    console.log(`Filtered Rows: ${filteredCsv.length}`);
-    if (filteredCsv.length > 0) {
-      csvVariableDownload(filteredCsv);
+  const handleApplyFilters = () => {
+    const backendFilters = prepareBackendFilters();
+    onApplyFilters(backendFilters);
+    onToggle();
+  };
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      const backendFilters = prepareBackendFilters();
+      await downloadFilteredData('twitter', backendFilters);
+      alert('Filtered data downloaded successfully!');
       onToggle();
-    } else {
-      alert(
-        "No data is matching the search.\n please check different filters "
-      );
+    } catch (error) {
+      console.error("Error downloading filtered data:", error);
+      alert('Error downloading filtered data: ' + error.message);
+    } finally {
+      setDownloading(false);
     }
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    console.log(name);
     setFilters((prevFilters) => ({
       ...prevFilters,
       [name]: value,
@@ -70,8 +93,6 @@ const FilterModalTwitter = ({ onToggle }) => {
   };
 
   const handleAddFeatureItem = (feature, item) => {
-    console.log("item:", item);
-
     setFilters((prevFilters) => {
       // Check if item already exists in the list
       if (!prevFilters[feature].includes(item)) {
@@ -79,25 +100,11 @@ const FilterModalTwitter = ({ onToggle }) => {
           ...prevFilters,
           [feature]: [...prevFilters[feature], item],
         };
-        console.log(updatedFilters[feature]); // Logs the updated state
         return updatedFilters;
       }
-
-      // If item already exists, return the previous state (no update)
       return prevFilters;
     });
   };
-  //   console.log("item");
-  //   console.log(item);
-  //   setFilters((prevFilters) => {
-  //     const updatedFilters = {
-  //       ...prevFilters,
-  //       [feature]: [...prevFilters[feature], item],
-  //     };
-  //     console.log(updatedFilters[feature]); // Logs the updated state
-  //     return updatedFilters;
-  //   });
-  // };
 
   const handleRemoveItem = (feature, item) => {
     setFilters((prevFilters) => ({
@@ -107,6 +114,7 @@ const FilterModalTwitter = ({ onToggle }) => {
       ),
     }));
   };
+
   return (
     <div className="modal-overlay">
       <div className="modal-content">
@@ -117,10 +125,15 @@ const FilterModalTwitter = ({ onToggle }) => {
           handleAddFeatureItem={handleAddFeatureItem}
           handleRemoveItem={handleRemoveItem}
         />
-        <button onClick={onApply} disabled={loading}>
-          {loading ? "Loading..." : "Apply Filters"}
-        </button>
-        <button onClick={onToggle}>Close</button>
+        <div className="modal-actions">
+          <button onClick={handleApplyFilters} disabled={loading} className="apply-btn">
+            Apply Filters
+          </button>
+          <button onClick={handleDownload} disabled={loading || downloading} className="download-btn">
+            {downloading ? "Downloading..." : loading ? "Loading..." : "Download Filtered Data"}
+          </button>
+          <button onClick={onToggle} disabled={downloading} className="close-btn">Close</button>
+        </div>
       </div>
     </div>
   );

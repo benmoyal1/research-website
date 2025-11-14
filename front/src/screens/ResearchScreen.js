@@ -1,68 +1,91 @@
 import React, { useState } from "react";
 import TwitterDashboard from "../components/dashboards/TwitterDashboard.js";
 import TelegramDashboard from "../components/dashboards/TelegramDashboard.js";
+import { removeAuthToken } from "../services/api";
 import "./css/ResearchScreen.css";
-function ResearchScreen() {
-  const [selectedDashboard, setSelectedDashboard] = useState(null);
 
-  const handleButtonClick = (dashboard) => {
-    setSelectedDashboard(dashboard);
+function ResearchScreen() {
+  const [selectedDashboard, setSelectedDashboard] = useState("telegram");
+
+  const handleLogout = () => {
+    removeAuthToken();
+    window.location.reload();
   };
-  const universitiesLogos = `${process.env.PUBLIC_URL}/universitiesLogos.png`;
+
+  const universitiesLogos = process.env.PUBLIC_URL + "/universitiesLogos.png";
 
   return (
     <div className="research-screen">
-      {/* Part 1: Title and explanation */}
-      <div className="section title-section">
-        <h1>Welcome to the Research Platform</h1>
-        <p>
-          The data includes various channels covering politics, foreign
-          administration, and newspapers, specifically focusing on the war that
-          began on October 7th. You can filter the data according to your
-          preferences.
-        </p>
-      </div>
+      <nav className="top-navbar">
+        <div className="navbar-content">
+          <div className="navbar-brand">
+            <h1>📊 Research Platform</h1>
+            <p className="navbar-subtitle">Israel War Social Media Analysis</p>
+          </div>
 
-      {/* Part 2: Current data and dashboards */}
-      <div className="section data-section">
-        <h2>Select a Dashboard</h2>
-        <div className="button-group">
-          <button
-            className={`button ${
-              selectedDashboard === "twitter" ? "selected" : ""
-            }`}
-            onClick={() => handleButtonClick("twitter")}
-          >
-            Twitter
-          </button>
-          <button
-            className={`button ${
-              selectedDashboard === "telegram" ? "selected" : ""
-            }`}
-            onClick={() => handleButtonClick("telegram")}
-          >
-            Telegram
+          <div className="navbar-tabs">
+            <button
+              className={"nav-tab " + (selectedDashboard === "telegram" ? "active" : "")}
+              onClick={() => setSelectedDashboard("telegram")}
+            >
+              <span className="tab-icon">📱</span>
+              <span className="tab-label">Telegram</span>
+            </button>
+            <button
+              className={"nav-tab " + (selectedDashboard === "twitter" ? "active" : "")}
+              onClick={() => setSelectedDashboard("twitter")}
+            >
+              <span className="tab-icon">🐦</span>
+              <span className="tab-label">Twitter</span>
+            </button>
+          </div>
+
+          <button className="logout-btn" onClick={handleLogout}>
+            🚪 Logout
           </button>
         </div>
-        <div className="dashboard-content">
-          {selectedDashboard === "twitter" && <TwitterDashboard />}
-          {selectedDashboard === "telegram" && <TelegramDashboard />}
+      </nav>
+
+      <div className="hero-section">
+        <div className="hero-content">
+          <h2>October 7th War Data Analysis</h2>
+          <p>
+            Explore comprehensive data from various channels covering politics, foreign
+            administration, and newspapers. Filter and analyze social media activity
+            related to the conflict.
+          </p>
         </div>
       </div>
 
-      {/* Part 3: Contact Section */}
-      <div className="section contact-section">
-        <h2>Contact Us</h2>
-        <p>Prof Ilan manor: manor.ilan@gmail.com</p>
-        <p>Prof Orly manor: orlyma@ekmd.huji.ac.il</p>
+      <div className="main-content">
+        {selectedDashboard === "twitter" && <TwitterDashboard />}
+        {selectedDashboard === "telegram" && <TelegramDashboard />}
       </div>
 
-      {/* Part 4: Logos */}
-      <div className="section logo-section">
-        <div className="logo-container">
-          <img src={universitiesLogos} alt="Logo 1" className="logo" />
+      <footer className="footer">
+        <div className="footer-content">
+          <div className="footer-section">
+            <h3>Contact Us</h3>
+            <p>📧 Prof Ilan Manor: <a href="mailto:manor.ilan@gmail.com">manor.ilan@gmail.com</a></p>
+            <p>📧 Prof Orly Manor: <a href="mailto:orlyma@ekmd.huji.ac.il">orlyma@ekmd.huji.ac.il</a></p>
+          </div>
+
+          <div className="footer-section">
+            <h3>About the Project</h3>
+            <p>Research platform for analyzing social media data related to the Israel-Hamas war</p>
+          </div>
+
+          {universitiesLogos && (
+            <div className="footer-section footer-logos">
+              <img src={universitiesLogos} alt="University Logos" className="university-logos" />
+            </div>
+          )}
         </div>
-      </div>
+
+        <div className="footer-bottom">
+          <p>&copy; 2024 Research Platform. All rights reserved.</p>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 // utils/loadData.js
 import Papa from "papaparse";
 
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+
 export const loadCsvFile = (csvFilePath) => {
   return new Promise((resolve, reject) => {
     Papa.parse(csvFilePath, {
@@ -126,5 +128,143 @@ export const csvVariableDownload = (csvData) => {
     a.remove();
   } catch (error) {
     console.error("Error downloading the CSV file:", error);
+  }
+};
+
+// Download all data from backend (streaming)
+export const downloadAllData = async (dataType) => {
+  console.log(`Downloading all ${dataType} data from backend...`);
+
+  try {
+    const endpoint = dataType === 'telegram'
+      ? `${API_URL}/api/export/telegram/all`
+      : `${API_URL}/api/export/twitter/all`;
+
+    const response = await fetch(endpoint);
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${dataType}_export.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+
+    console.log(`✅ ${dataType} data downloaded successfully`);
+  } catch (error) {
+    console.error(`Error downloading ${dataType} data:`, error);
+    throw error;
+  }
+};
+
+// Download filtered data from backend (streaming)
+export const downloadFilteredData = async (dataType, filters) => {
+  console.log(`Downloading filtered ${dataType} data from backend...`, filters);
+
+  try {
+    const endpoint = dataType === 'telegram'
+      ? `${API_URL}/api/export/telegram/filtered`
+      : `${API_URL}/api/export/twitter/filtered`;
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(filters),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${dataType}_filtered.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+
+    console.log(`✅ Filtered ${dataType} data downloaded successfully`);
+  } catch (error) {
+    console.error(`Error downloading filtered ${dataType} data:`, error);
+    throw error;
+  }
+};
+
+// Fetch metadata (channels, users, stats)
+export const fetchMetadata = async (dataType, metadataType) => {
+  try {
+    const endpoint = dataType === 'telegram'
+      ? `${API_URL}/api/metadata/telegram/${metadataType}`
+      : `${API_URL}/api/metadata/twitter/${metadataType}`;
+
+    const response = await fetch(endpoint);
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`Error fetching ${metadataType}:`, error);
+    throw error;
+  }
+};
+
+// Fetch statistics
+export const fetchStats = async (dataType) => {
+  try {
+    const endpoint = `${API_URL}/api/stats/${dataType}`;
+
+    const response = await fetch(endpoint);
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`Error fetching ${dataType} stats:`, error);
+    throw error;
+  }
+};
+
+// Fetch paginated data with filters
+export const fetchPaginatedData = async (dataType, page = 1, limit = 50, filters = {}) => {
+  try {
+    const endpoint = dataType === 'telegram'
+      ? `${API_URL}/api/paginate/telegram`
+      : `${API_URL}/api/paginate/twitter`;
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        page,
+        limit,
+        ...filters,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`Error fetching paginated ${dataType} data:`, error);
+    throw error;
   }
 };

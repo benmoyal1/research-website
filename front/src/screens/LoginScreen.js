@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { saveAuthToken } from "../services/api";
 import "./css/LoginScreen.css"; // Import the CSS file
 
 function LoginScreen({ onLogin }) {
@@ -7,6 +8,7 @@ function LoginScreen({ onLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const universitiesLogos = `${process.env.PUBLIC_URL}/universitiesLogos.png`;
+  const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
   const handleLogin = async (event) => {
     event.preventDefault();
@@ -15,7 +17,7 @@ function LoginScreen({ onLogin }) {
 
     try {
       const response = await fetch(
-        "https://data-bank-israel-war-app.vercel.app/login/ilan",
+        `${API_URL}/login/ilan`,
         {
           method: "POST",
           headers: {
@@ -28,6 +30,14 @@ function LoginScreen({ onLogin }) {
       if (!response.ok) {
         throw new Error("Invalid username or password");
       }
+
+      const data = await response.json();
+
+      // Save JWT token to localStorage
+      if (data.token) {
+        saveAuthToken(data.token);
+      }
+
       onLogin(true);
       setUsername("");
       setPassword("");

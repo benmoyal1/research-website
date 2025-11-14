@@ -1,4 +1,4 @@
-POST https://data-bank-israel-war-app.vercel.app/login/ilan HTTP/1.1
+POST http://localhost:5000/login/ilan HTTP/1.1
 Content-Type: application/json
 
 {
